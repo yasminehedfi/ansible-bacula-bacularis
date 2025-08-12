@@ -1,0 +1,57 @@
+# Storage daemon configuration
+
+Storage {
+  Name = {{ backup_storage.storage1.name | quote }}
+  SDPort = {{ backup_storage.storage1.port }}
+  WorkingDirectory = "{{ backup_storage.storage1.working_dir | default('/var/lib/bacula') | quote }}"
+  Pid Directory = "{{ backup_storage.storage1.pid_dir | default('/run/bacula') | quote }}"
+  Plugin Directory = "{{ backup_storage.storage1.plugin_dir | default('/usr/lib/bacula') | quote }}"
+  Maximum Concurrent Jobs = {{ backup_storage.storage1.max_jobs }}
+  SDAddress = {{ backup_storage.storage1.address | quote }}
+}
+
+Director {
+  Name = {{ director.name | quote }}
+  Password = "{{ director.password | quote }}"
+ 
+}
+Director {
+  Name = {{ backup_directors.monitor.name | quote }}
+  Password = "{{ director.password | quote }}"
+  monitor = yes 
+}
+Messages {
+  Name = {{ messages.standard.name | quote }}
+  director = {{ messages.standard.director | quote }} = all
+}
+{% for storage_key, storage_item in storage.items() %}
+
+{% if storage_item.autochangers is defined and storage_item.autochangers %}
+  {% for autochanger in storage_item.autochangers %}
+#Autochanger {
+ # Name = {{ autochanger.name | quote }}
+  #Device = {{ autochanger.devices_list | map(attribute='name') | map('quote') | join(', ') }}
+  #Changer Command = {{ autochanger.changer_command | default('""') | quote }}
+  #Changer Device = {{ autochanger.changer_device | default('/dev/null') | quote }}
+#}
+
+{% for device in autochanger.devices_list %}
+Device {
+  Name = {{ device.name | quote }}
+  Media Type = {{ device.media_type | quote }}
+  Archive Device = {{ device.archive_device | quote }}
+  LabelMedia = yes;
+  Random Access = Yes;
+  AutomaticMount = yes;
+  RemovableMedia = no;
+  AlwaysOpen = no;
+  Maximum Concurrent Jobs = {{ device.max_concurrent_jobs }}
+}
+{% endfor %}
+
+  {% endfor %}
+{% endif %}
+
+
+
+{% endfor %}

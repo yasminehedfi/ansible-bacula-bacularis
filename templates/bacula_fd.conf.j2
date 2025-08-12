@@ -1,0 +1,29 @@
+# List Directors who are permitted to contact this File daemon
+Director {
+  Name = "{{ client.directors.main.name }}"
+  Password = "{{ client.directors.main.password }}"
+}
+
+# Restricted Director, used by tray-monitor to get the status of the file daemon
+Director {
+  Name = "{{ client.directors.monitor.name }}"
+  Password = "{{ client.directors.monitor.password }}"
+  Monitor = "{{ client.directors.monitor.monitor | default('no') }}"
+}
+
+# "Global" File daemon configuration specifications
+FileDaemon {                          # this is me
+  Name = "{{ client.name }}"
+  FDport = {{ client.fd_port }}
+  WorkingDirectory = "{{ client.working_dir | default('/var/lib/bacula') }}"
+  Pid Directory = "{{ client.pid_dir | default('/run/bacula') }}"
+  Maximum Concurrent Jobs = {{ client.max_concurrent_jobs | default(20) }}
+  Plugin Directory = "{{ client.plugin_dir | default('/usr/lib/bacula') }}"
+  FDAddress = {{ client.address }}
+}
+
+# Send all messages except skipped files back to Director
+Messages {
+  Name = "{{ client.messages.name | default('Standard') }}"
+  director = {{ client.messages.director | default(client.directors.main.name) }} = all, !skipped, !restored, !verified, !saved
+}

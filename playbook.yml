@@ -1,0 +1,21 @@
+- name: Setup Bacula Director & Storage Daemon
+  hosts: director
+  become: yes
+  vars_files:
+    - vars.yml
+  tasks:
+    - import_tasks: director.yml
+
+- name: Setup Bacula File Daemon
+  hosts: client
+  become: yes
+  vars_files:
+    - vars.yml
+  tasks:
+    - import_tasks: client.yml
+
+- name: Setup Bacularis Web UI and Nginx
+  hosts: webui
+  become: yes
+  tasks:
+    - import_tasks: webui.yml

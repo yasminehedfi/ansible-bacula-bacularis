@@ -1,0 +1,84 @@
+
+    - name: Ensure Bacula PostgreSQL user password matches bacula-dir.conf
+      become: true
+      become_user: postgres
+      community.postgresql.postgresql_user:
+        name: "{{ catalog.user }}"
+        password: "{{ catalog.password }}"
+        db: "{{ catalog.dbname }}"
+        encrypted: true
+
+
+    - name: Install Bacula Director, Storage Daemon, File Daemon and Console
+      apt:
+        name:
+          - bacula-director
+          - bacula-sd
+          - bacula-fd
+          - bacula-console
+          - bacula-director-pgsql
+        update_cache: yes
+        state: present
+
+    - name: Deploy bacula-dir.conf
+      template:
+        src: bacula_dir.conf.j2
+        dest: /etc/bacula/bacula-dir.conf
+        owner: root
+        group: bacula
+        mode: '0640'
+
+    - name: Deploy bacula-sd.conf
+      template:
+        src: bacula_sd.conf.j2
+        dest: /etc/bacula/bacula-sd.conf
+        owner: root
+        group: bacula
+        mode: '0640'
+    - name: Deploy bconsole.conf
+      template:
+       src: bconsole.conf.j2
+       dest: /etc/bacula/bconsole.conf
+       owner: root
+       group: bacula
+       mode: '0640'
+    - name: Ensure /etc/bacula directory has correct group ownership and permissions
+      file:
+       path: /etc/bacula
+       state: directory
+       owner: root
+       group: www-data     # or 'bacula' if you prefer, just keep consistent
+       mode: '2775'        # setgid bit so new files inherit group ownership
+
+    - name: Ensure bacula-dir.conf is writable by www-data group
+      file:
+       path: /etc/bacula/bacula-dir.conf
+       owner: root
+       group: www-data
+       mode: '0664'
+
+    - name: Ensure www-data user is in bacula group (if you use bacula group instead)
+      user:
+       name: www-data
+       groups: bacula
+       append: yes
+    - name: Ensure Bacula storage directories exist
+      file:
+       path: "{{ item }}"
+       state: directory
+       owner: bacula
+       group: bacula
+       mode: '0775'
+      loop:
+       - /var/lib/bacula/storage1
+       - /var/lib/bacula/storage2
+
+
+    - name: Enable Bacula services
+      systemd:
+        name: "{{ item }}"
+        enabled: yes
+        state: started
+      loop:
+        - bacula-dir
+        - bacula-sd

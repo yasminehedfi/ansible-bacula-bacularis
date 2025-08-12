@@ -1,0 +1,17 @@
+- name: Install Bacula File Daemon
+  apt:
+    name: bacula-fd
+    update_cache: yes
+
+- name: Deploy bacula-fd.conf
+  template:
+    src: templates/bacula_fd.conf.j2
+    dest: /etc/bacula/bacula-fd.conf
+    owner: root
+    group: bacula
+    mode: '0640'
+
+- name: Restart Bacula FD
+  service:
+    name: bacula-fd
+    state: restarted

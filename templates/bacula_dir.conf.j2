@@ -1,0 +1,194 @@
+Director {
+  Name = "{{ director.name }}"
+  Messages = "{{ director.messages }}"
+  DirAddress = {{ director.address }}
+  QueryFile = "{{ director.query_file }}"
+  WorkingDirectory = "{{ director.working_dir }}"
+  PidDirectory = "{{ director.pid_dir }}"
+  MaximumConcurrentJobs = {{ director.max_concurrent_jobs }}
+  Password = "{{ director.password }}"
+}
+
+Client {
+  Name = "{{ client.name }}"
+  Address = {{ client.address }}
+  FdPort = {{ client.fd_port }}
+  Password = "{{ client.password }}"
+  Catalog = "{{ client.catalog }}"
+  FileRetention = {{ client.file_retention }}
+  JobRetention = {{ client.job_retention }}
+  AutoPrune = {{ 'yes' if client.auto_prune | string | lower == 'yes' else 'no' }}
+}
+
+Job {
+  Name = "{{ jobs.catalog.name }}"
+  Level = "{{ jobs.catalog.level }}"
+  Fileset = "{{ jobs.catalog.fileset }}"
+  Schedule = "{{ jobs.catalog.schedule }}"
+  JobDefs = "{{ jobs.catalog.jobdefs }}"
+  WriteBootstrap = "{{ jobs.catalog.write_bootstrap }}"
+  Runscript {
+    RunsWhen = "Before"
+    RunsOnClient = no
+    Command = "{{ jobs.catalog.before_command }}"
+  }
+  Runscript {
+    RunsWhen = "After"
+    RunsOnClient = no
+    Command = "{{ jobs.catalog.after_command }}"
+  }
+  Priority = {{ jobs.catalog.priority }}
+}
+
+Job {
+  Name = "{{ jobs.backup.name }}"
+  Client = "{{ jobs.backup.client }}"
+  JobDefs = "{{ jobs.backup.jobdefs }}"
+}
+
+Job {
+  Name = "{{ jobs.restore.name }}"
+  Type = "Restore"
+  Messages = "{{ jobs.restore.messages }}"
+  Storage = "{{ jobs.restore.storage }}"
+  Pool = "{{ jobs.restore.pool }}"
+  Client = "{{ jobs.restore.client }}"
+  Fileset = "{{ jobs.restore.fileset }}"
+  Where = "{{ jobs.restore.where }}"
+}
+
+Storage {
+  Name = "{{ storage.storage1.name }}"
+  SdPort = {{ storage.storage1.port }}
+  Address = {{ storage.storage1.address }}
+  Password = "{{ storage.storage1.password }}"
+  Device = "{{ storage.storage1.device }}"
+  MediaType = "{{ storage.storage1.media_type }}"
+  MaximumConcurrentJobs = {{ storage.storage1.max_jobs }}
+}
+
+Storage {
+  Name = "{{ storage.storage2.name }}"
+  SdPort = {{ storage.storage2.port }}
+  Address = {{ storage.storage2.address }}
+  Password = "{{ storage.storage2.password }}"
+  Device = "{{ storage.storage2.device }}"
+  MediaType = "{{ storage.storage2.media_type }}"
+  MaximumConcurrentJobs = {{ storage.storage2.max_jobs }}
+}
+
+Catalog {
+  Name = "{{ catalog.name }}"
+  Address = {{ catalog.address }}
+  User = "{{ catalog.user }}"
+  Password = "{{ catalog.password }}"
+  DBName = "{{ catalog.dbname }}"
+}
+
+Schedule {
+  Name = "{{ schedules.schedule1.name }}"
+  Run = Level="Full" {{ schedules.schedule1.full_run }}
+  Run = Level="Differential" {{ schedules.schedule1.diff_run }}
+  Run = Level="Incremental" {{ schedules.schedule1.incr_run }}
+}
+
+Schedule {
+  Name = "{{ schedules.schedule2.name }}"
+  Run = Level="Full" {{ schedules.schedule2.full_run }}
+}
+
+Fileset {
+  Name = "{{ filesets.catalog.name }}"
+  Include {
+    File = "{{ filesets.catalog.file }}"
+    Options {
+      Signature = "{{ filesets.catalog.signature }}"
+    }
+  }
+}
+
+Fileset {
+  Name = "{{ filesets.full.name }}"
+  Include {
+    File = "{{ filesets.full.include_file }}"
+    Options {
+      Signature = "{{ filesets.full.signature }}"
+    }
+  }
+  Exclude {
+    {% for path in filesets.full.exclude_paths %}
+    File = "{{ path }}"
+    {% endfor %}
+  }
+}
+
+Pool {
+  Name = "{{ pools.default.name }}"
+  PoolType = "Backup"
+  MaximumVolumes = {{ pools.default.max_volumes }}
+  MaximumVolumeBytes = {{ pools.default.max_volume_bytes }}
+  VolumeRetention = {{ pools.default.volume_retention }}
+  AutoPrune = {{ 'yes' if pools.default.auto_prune | string | lower == 'yes' else 'no' }}
+  Recycle = {{ 'yes' if pools.default.recycle | string | lower == 'yes' else 'no' }}
+  Label Format = "FileVolume-"
+
+}
+
+Pool {
+  Name = "{{ pools.file.name }}"
+  PoolType = "Backup"
+  LabelFormat = "{{ pools.file.label_format }}"
+  MaximumVolumes = {{ pools.file.max_volumes }}
+  MaximumVolumeBytes = {{ pools.file.max_volume_bytes }}
+  VolumeRetention = {{ pools.file.volume_retention }}
+  AutoPrune = {{ 'yes' if pools.file.auto_prune | string | lower == 'yes' else 'no' }}
+  Recycle = {{ 'yes' if pools.file.recycle | string | lower == 'yes' else 'no' }}
+
+}
+
+Pool {
+  Name = "{{ pools.scratch.name }}"
+  PoolType = "Backup"
+
+}
+
+Messages {
+  Name = "{{ messages.daemon.name }}"
+  MailCommand = "{{ messages.daemon.mailcommand }}"
+  Mail = {{ messages.daemon.mail }}
+  Append = {{ messages.daemon.append }}
+  Console = {{ messages.daemon.console }}
+}
+
+Messages {
+  Name = "{{ messages.standard.name }}"
+  MailCommand = {{ messages.standard.mailcommand }}
+  OperatorCommand = "{{ messages.standard.operatorcommand }}"
+  Mail = {{ messages.standard.mail }}
+  Append = {{ messages.standard.append }}
+  Console = {{ messages.standard.console }}
+  Operator = {{ messages.standard.operator }}
+  Catalog = {{ messages.standard.catalog }}
+}
+
+Console {
+  Name = "{{ console.name }}"
+  Password = "{{ console.password }}"
+  CommandACL = "{{ console.command_acl_1 }}"
+  CommandACL = "{{ console.command_acl_2 }}"
+}
+
+JobDefs {
+  Name = "{{ jobdefs.name }}"
+  Type = "Backup"
+  Level = "{{ jobdefs.level }}"
+  Messages = "{{ jobdefs.messages }}"
+  Storage = "{{ jobdefs.storage }}"
+  Pool = "{{ jobdefs.pool }}"
+  Client = "{{ jobdefs.client }}"
+  Fileset = "{{ jobdefs.fileset }}"
+  Schedule = "{{ jobdefs.schedule }}"
+  WriteBootstrap = "{{ jobdefs.write_bootstrap }}"
+  SpoolAttributes = {{ 'yes' if jobdefs.spool_attributes | string | lower == 'yes' else 'no' }}
+  Priority = {{ jobdefs.priority }}
+}
