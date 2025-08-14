@@ -1,3 +1,5 @@
+
+# Director Configuration
 director:
   name: linux2-dir
   messages: Standard
@@ -8,31 +10,71 @@ director:
   max_concurrent_jobs: 20
   password: "12345"
 
-client:
-  name: linux2-fd
-  address: 192.168.64.15
-  fd_port: 9102
-  password: "12345"
-  catalog: MyCatalog
-  file_retention: 30 days
-  job_retention: 6 months
-  auto_prune: yes
-  max_concurrent_jobs: 20
-  working_dir: /var/lib/bacula
-  pid_dir: /run/bacula
-  plugin_dir: /usr/lib/bacula
-  messages:
-    name: Standard
-    director: linux2-dir
-  directors:
-    main:
-      name: linux2-dir
-      password: "12345"
-    monitor:
-      name: linux2-mon
-      password: "12345"
-      monitor: yes
+# Multiple Clients Configuration with specific backup requirements
+bacula_clients:
+  linux2-fd:
+    name: linux2-fd
+    address: 192.168.64.15
+    fd_port: 9102
+    password: "12345"
+    catalog: MyCatalog
+    file_retention: 60 days  
+    job_retention: 1 year
+    auto_prune: yes
+    max_concurrent_jobs: 10
+    working_dir: /var/lib/bacula
+    pid_dir: /run/bacula
+    plugin_dir: /usr/lib/bacula
+    # Server-specific backup requirements
+    backup_requirements:
+      priority: high
+      compression: yes
+      encryption: no
+      backup_type: server
+    directors:
+      main:
+        name: linux2-dir
+        password: "12345"
+      monitor:
+        name: linux2-mon
+        password: "12345"
+        monitor: yes
+    messages:
+      name: Standard
+      director: linux2-dir
+    
+  linux4-fd:
+    name: linux4-fd
+    address: 192.168.64.11
+    fd_port: 9102
+    password: "12345"
+    catalog: MyCatalog
+    file_retention: 30 days  
+    job_retention: 6 months
+    auto_prune: yes
+    max_concurrent_jobs: 5
+    working_dir: /var/lib/bacula
+    pid_dir: /run/bacula
+    plugin_dir: /usr/lib/bacula
+    # Client-specific backup requirements
+    backup_requirements:
+      priority: normal
+      compression: yes
+      encryption: yes
+      backup_type: client
+    directors:
+      main:
+        name: linux2-dir
+        password: "12345"
+      monitor:
+        name: linux2-mon
+        password: "12345"
+        monitor: yes
+    messages:
+      name: Standard
+      director: linux2-dir
 
+# Jobs Configuration
 jobs:
   catalog:
     name: BackupCatalog
@@ -44,19 +86,35 @@ jobs:
     before_command: /usr/lib/bacula/make_catalog_backup.pl
     after_command: /usr/lib/bacula/delete_catalog_backup
     priority: 10
-  backup:
-    name: BackupClient
-    client: linux2-fd
-    jobdefs: DefaultJob
+  
+  # Backup jobs for each client with specific JobDefs
+  #backup_jobs:
+   # - name: BackupLinux2
+    #  client: linux2-fd
+     # jobdefs: Linux2Job
+      #description: "Backup of Linux2 server (Director host)"
+    #- name: BackupLinux4
+     # client: linux4-fd
+     # jobdefs: Linux4Job
+     # description: "Backup of Linux4 client"
+   # - name: BackupLinux2-System
+    #  client: linux2-fd
+    #  jobdefs: DefaultJob
+    #  fileset: System Set
+    #  schedule: MonthlyCycle
+    #  priority: 20
+    #  description: "System backup for Linux2"
+
   restore:
     name: RestoreFiles
     messages: Standard
     storage: File1
     pool: Default
-    client: linux2-fd
     fileset: Full Set
     where: /tmp/bacula-restores
+    client : linux2-fd
 
+# Storage Configuration
 storage:
   storage1:
     name: File1
@@ -65,6 +123,7 @@ storage:
     password: "12345"
     device: FileChgr1-Dev1
     media_type: File1
+    max_jobs: 10
     autochangers:    
       - name: FileChgr1
         changer_command: ""
@@ -78,7 +137,10 @@ storage:
             media_type: File1
             archive_device: /var/lib/bacula/storage2
             max_concurrent_jobs: 5
-    max_jobs: 10
+          - name: FileChgr2-Dev1
+            media_type: File1
+            archive_device: /var/lib/bacula/storage1
+            max_concurrent_jobs: 5  
 
   storage2:
     name: File2
@@ -87,10 +149,10 @@ storage:
     password: "12345"
     device: FileChgr2-Dev1
     media_type: File2
-    autochangers: []    
     max_jobs: 10
+    autochangers: []
 
-
+# Catalog Configuration
 catalog:
   name: MyCatalog
   address: 127.0.0.1
@@ -98,6 +160,7 @@ catalog:
   user: bacula
   dbname: bacula
 
+# Schedules Configuration
 schedules:
   schedule1:
     name: WeeklyCycle
@@ -107,7 +170,13 @@ schedules:
   schedule2:
     name: MonthlyCycle
     full_run: "1st sun at 23:05"
+  schedule3:
+    name: DailyCycle
+    full_run: "1st sun at 02:05"
+    diff_run: "2nd-5th sun at 02:05"
+    incr_run: "daily at 02:05"
 
+# Filesets Configuration
 filesets:
   catalog:
     name: Catalog
@@ -123,7 +192,57 @@ filesets:
       - /proc
       - /sys
       - /.journal
+  
+  # Server-specific fileset (for Linux2)
+  server:
+    name: Server Set
+    include_files:
+      - /etc
+      - /home
+      - /var/www
+      - /usr/local
+      - /opt
+    signature: MD5
+    exclude_paths:
+      - /var/lib/bacula
+      - /tmp
+      - /proc
+      - /sys
+      - /.journal
+      - /var/cache
+      - /var/tmp
+  
+  # Client-specific fileset (for Linux4)
+  client:
+    name: Client Set
+    include_files:
+      - /home
+      - /etc
+      - /usr/local/bin
+    signature: MD5
+    exclude_paths:
+      - /tmp
+      - /proc
+      - /sys
+      - /.journal
+      - /var/cache
+      - /var/tmp
+      - /var/log
+  
+  # System fileset for critical system files
+  system:
+    name: System Set
+    include_files:
+      - /boot
+      - /etc
+      - /usr/local
+    signature: MD5
+    exclude_paths:
+      - /tmp
+      - /proc
+      - /sys
 
+# Pools Configuration
 pools:
   default:
     name: Default
@@ -143,58 +262,69 @@ pools:
   scratch:
     name: Scratch
 
+# Messages Configuration
 messages:
   daemon:
-   name : "Daemon"
-   mailcommand : "/usr/sbin/bsmtp -h localhost -f \"(Bacula) <%r>\" -s \"Bacula daemon message\" %r"
-   mail : root = All, !Skipped
-   append : /var/log/bacula/bacula.log = All, !Skipped
-   console : All, !Skipped
-   director : linux2-dir
+    name: "Daemon"
+    mailcommand: "/usr/sbin/bsmtp -h localhost -f \"(Bacula) <%r>\" -s \"Bacula daemon message\" %r"
+    mail: "root = All, !Skipped"
+    append: "/var/log/bacula/bacula.log = All, !Skipped"
+    console: "All, !Skipped"
+    director: linux2-dir
 
   standard:
-   name : "Standard"
-   mailcommand : "/usr/sbin/bsmtp -h localhost -f \"(Bacula) <%r>\" -s \"Bacula: %t %e of %c %l\" %r"
-   operatorcommand : "/usr/sbin/bsmtp -h localhost -f \"(Bacula) <%r>\" -s \"Bacula: Intervention needed for %j\" %r"
-   mail : root = All, !Skipped
-   append : /var/log/bacula/bacula.log = All, !Skipped
-   console : All, !Skipped
-   operator : root = Mount
-   catalog : All
-   director : linux2-dir
+    name: "Standard"
+    mailcommand: "/usr/sbin/bsmtp -h localhost -f \"(Bacula) <%r>\" -s \"Bacula: %t %e of %c %l\" %r"
+    operatorcommand: "/usr/sbin/bsmtp -h localhost -f \"(Bacula) <%r>\" -s \"Bacula: Intervention needed for %j\" %r"
+    mail: "root = All, !Skipped"
+    append: "/var/log/bacula/bacula.log = All, !Skipped"
+    console: "All, !Skipped"
+    operator: "root = Mount"
+    catalog: "All"
+    director: linux2-dir
 
-
+# Console Configuration
 console:
   name: linux2-mon
   password: "12345"
   command_acl_1: status
   command_acl_2: run
 
+# JobDefs Configuration - Multiple JobDefs for different client types
 jobdefs:
-  name: DefaultJob
-  level: Incremental
-  messages: Standard
-  storage: File1
-  pool: Default
-  client: linux2-fd
-  fileset: Full Set
-  schedule: WeeklyCycle
-  write_bootstrap: /var/lib/bacula/%n.bsr
-  spool_attributes: yes
-  priority: 10
+  default:
+    name: DefaultJob
+    level: Incremental
+    messages: Standard
+    storage: File1
+    pool: Default
+    client: linux2-fd
+    fileset: Full Set
+    schedule: WeeklyCycle
+    write_bootstrap: /var/lib/bacula/%n.bsr
+    spool_attributes: yes
+    priority: 10
 
+  
+ 
+
+# Storage Daemon Configuration
 backup_storage:
   storage1:
-    name: "yas-sd"
+    name: "linux2-sd"
     port: 9103
     working_dir: "/var/lib/bacula"
     pid_dir: "/run/bacula"
     plugin_dir: "/usr/lib/bacula"
     max_jobs: 10
     address: "192.168.64.15"
+    password: "12345"
     autochangers: []
 
 backup_directors:
+  main:
+    name: "linux2-dir"
+    password: "12345"
   monitor:
     name: "linux2-mon"
     password: "12345"

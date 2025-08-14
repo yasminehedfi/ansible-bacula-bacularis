@@ -10,3 +10,7 @@ linux4@192.168.64.11
 [webui]
 linux2@192.168.64.15 
 
+[bacula:children]
+director
+client
+webui

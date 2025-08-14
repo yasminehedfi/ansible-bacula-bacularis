@@ -1,3 +1,17 @@
+# Bacula File Daemon Configuration File
+# templates/bacula-fd.conf.j2
+
+# Determine client configuration based on inventory hostname
+{% if inventory_hostname.split('@')[0] == 'linux2' %}
+  {% set client_key = 'linux2-fd' %}
+{% elif inventory_hostname.split('@')[0] == 'linux4' %}
+  {% set client_key = 'linux4-fd' %}
+{% else %}
+  {% set client_key = inventory_hostname.split('@')[0] + '-fd' %}
+{% endif %}
+
+{% set client = bacula_clients[client_key] %}
+
 # List Directors who are permitted to contact this File daemon
 Director {
   Name = "{{ client.directors.main.name }}"
@@ -8,7 +22,7 @@ Director {
 Director {
   Name = "{{ client.directors.monitor.name }}"
   Password = "{{ client.directors.monitor.password }}"
-  Monitor = "{{ client.directors.monitor.monitor | default('no') }}"
+  Monitor = {{ 'yes' if client.directors.monitor.monitor else 'no' }}
 }
 
 # "Global" File daemon configuration specifications

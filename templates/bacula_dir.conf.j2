@@ -1,3 +1,6 @@
+# Bacula Director Configuration File
+# templates/bacula-dir.conf.j2
+
 Director {
   Name = "{{ director.name }}"
   Messages = "{{ director.messages }}"
@@ -9,17 +12,22 @@ Director {
   Password = "{{ director.password }}"
 }
 
+# Define all clients
+{% for client_name, client_config in bacula_clients.items() %}
 Client {
-  Name = "{{ client.name }}"
-  Address = {{ client.address }}
-  FdPort = {{ client.fd_port }}
-  Password = "{{ client.password }}"
-  Catalog = "{{ client.catalog }}"
-  FileRetention = {{ client.file_retention }}
-  JobRetention = {{ client.job_retention }}
-  AutoPrune = {{ 'yes' if client.auto_prune | string | lower == 'yes' else 'no' }}
+  Name = "{{ client_config.name }}"
+  Address = {{ client_config.address }}
+  FdPort = {{ client_config.fd_port }}
+  Password = "{{ client_config.password }}"
+  Catalog = "{{ client_config.catalog }}"
+  FileRetention = {{ client_config.file_retention }}
+  JobRetention = {{ client_config.job_retention }}
+  AutoPrune = {{ 'yes' if client_config.auto_prune | string | lower == 'yes' else 'no' }}
 }
 
+{% endfor %}
+
+# Catalog backup job
 Job {
   Name = "{{ jobs.catalog.name }}"
   Level = "{{ jobs.catalog.level }}"
@@ -40,43 +48,55 @@ Job {
   Priority = {{ jobs.catalog.priority }}
 }
 
-Job {
-  Name = "{{ jobs.backup.name }}"
-  Client = "{{ jobs.backup.client }}"
-  JobDefs = "{{ jobs.backup.jobdefs }}"
-}
+{# Backup jobs for each client with specific configurations #}
+{# {% for backup_job in jobs.backup_jobs %} #}
+{# Job { #}
+{#   Name = "{{ backup_job.name }}" #}
+{#   Client = "{{ backup_job.client }}" #}
+{#   JobDefs = "{{ backup_job.jobdefs }}" #}
+{#   {% if backup_job.fileset is defined %} #}
+{#   Fileset = "{{ backup_job.fileset }}" #}
+{#   {% endif %} #}
+{#   {% if backup_job.schedule is defined %} #}
+{#   Schedule = "{{ backup_job.schedule }}" #}
+{#   {% endif %} #}
+{#   {% if backup_job.priority is defined %} #}
+{#   Priority = {{ backup_job.priority }} #}
+{#   {% endif %} #}
+{#   {% if backup_job.description is defined %} #}
+{#   # {{ backup_job.description }} #}
+{#   {% endif %} #}
+{# } #}
+{# {% endfor %} #} 
 
+# Restore job template
 Job {
   Name = "{{ jobs.restore.name }}"
   Type = "Restore"
   Messages = "{{ jobs.restore.messages }}"
   Storage = "{{ jobs.restore.storage }}"
   Pool = "{{ jobs.restore.pool }}"
-  Client = "{{ jobs.restore.client }}"
   Fileset = "{{ jobs.restore.fileset }}"
   Where = "{{ jobs.restore.where }}"
+  Client = "{{ jobs.restore.client }}"
+
 }
 
+# Storage definitions
+{% for storage_name, storage_config in storage.items() %}
 Storage {
-  Name = "{{ storage.storage1.name }}"
-  SdPort = {{ storage.storage1.port }}
-  Address = {{ storage.storage1.address }}
-  Password = "{{ storage.storage1.password }}"
-  Device = "{{ storage.storage1.device }}"
-  MediaType = "{{ storage.storage1.media_type }}"
-  MaximumConcurrentJobs = {{ storage.storage1.max_jobs }}
+  Name = "{{ storage_config.name }}"
+  SdPort = {{ storage_config.port }}
+  Address = {{ storage_config.address }}
+  Password = "{{ storage_config.password }}"
+  Device = "{{ storage_config.device }}"
+  MediaType = "{{ storage_config.media_type }}"
+  MaximumConcurrentJobs = {{ storage_config.max_jobs }}
 }
 
-Storage {
-  Name = "{{ storage.storage2.name }}"
-  SdPort = {{ storage.storage2.port }}
-  Address = {{ storage.storage2.address }}
-  Password = "{{ storage.storage2.password }}"
-  Device = "{{ storage.storage2.device }}"
-  MediaType = "{{ storage.storage2.media_type }}"
-  MaximumConcurrentJobs = {{ storage.storage2.max_jobs }}
-}
+{% endfor %}
 
+# Catalog definition
 Catalog {
   Name = "{{ catalog.name }}"
   Address = {{ catalog.address }}
@@ -85,92 +105,106 @@ Catalog {
   DBName = "{{ catalog.dbname }}"
 }
 
+# Schedules
+{% for schedule_name, schedule_config in schedules.items() %}
 Schedule {
-  Name = "{{ schedules.schedule1.name }}"
-  Run = Level="Full" {{ schedules.schedule1.full_run }}
-  Run = Level="Differential" {{ schedules.schedule1.diff_run }}
-  Run = Level="Incremental" {{ schedules.schedule1.incr_run }}
+  Name = "{{ schedule_config.name }}"
+  Run = Level="Full" {{ schedule_config.full_run }}
+  {% if schedule_config.diff_run is defined %}
+  Run = Level="Differential" {{ schedule_config.diff_run }}
+  {% endif %}
+  {% if schedule_config.incr_run is defined %}
+  Run = Level="Incremental" {{ schedule_config.incr_run }}
+  {% endif %}
 }
 
-Schedule {
-  Name = "{{ schedules.schedule2.name }}"
-  Run = Level="Full" {{ schedules.schedule2.full_run }}
-}
+{% endfor %}
 
+# Filesets
+{% for fileset_name, fileset_config in filesets.items() %}
 Fileset {
-  Name = "{{ filesets.catalog.name }}"
+  Name = "{{ fileset_config.name }}"
   Include {
-    File = "{{ filesets.catalog.file }}"
+    {% if fileset_config.file is defined %}
+    File = "{{ fileset_config.file }}"
+    {% endif %}
+    {% if fileset_config.include_file is defined %}
+    File = "{{ fileset_config.include_file }}"
+    {% endif %}
+    {% if fileset_config.include_files is defined %}
+    {% for file in fileset_config.include_files %}
+    File = "{{ file }}"
+    {% endfor %}
+    {% endif %}
     Options {
-      Signature = "{{ filesets.catalog.signature }}"
+      Signature = "{{ fileset_config.signature }}"
+      {% if fileset_config.compression is defined and fileset_config.compression %}
+      Compression = GZIP
+      {% endif %}
     }
   }
-}
-
-Fileset {
-  Name = "{{ filesets.full.name }}"
-  Include {
-    File = "{{ filesets.full.include_file }}"
-    Options {
-      Signature = "{{ filesets.full.signature }}"
-    }
-  }
+  {% if fileset_config.exclude_paths is defined %}
   Exclude {
-    {% for path in filesets.full.exclude_paths %}
+    {% for path in fileset_config.exclude_paths %}
     File = "{{ path }}"
     {% endfor %}
   }
+  {% endif %}
 }
 
+{% endfor %}
+
+# Pools
+{% for pool_name, pool_config in pools.items() %}
 Pool {
-  Name = "{{ pools.default.name }}"
+  Name = "{{ pool_config.name }}"
   PoolType = "Backup"
-  MaximumVolumes = {{ pools.default.max_volumes }}
-  MaximumVolumeBytes = {{ pools.default.max_volume_bytes }}
-  VolumeRetention = {{ pools.default.volume_retention }}
-  AutoPrune = {{ 'yes' if pools.default.auto_prune | string | lower == 'yes' else 'no' }}
-  Recycle = {{ 'yes' if pools.default.recycle | string | lower == 'yes' else 'no' }}
+  {% if pool_config.label_format is defined %}
+  LabelFormat = "{{ pool_config.label_format }}"
+  {% else %}
   Label Format = "FileVolume-"
-
+  {% endif %}
+  {% if pool_config.max_volumes is defined %}
+  MaximumVolumes = {{ pool_config.max_volumes }}
+  {% endif %}
+  {% if pool_config.max_volume_bytes is defined %}
+  MaximumVolumeBytes = {{ pool_config.max_volume_bytes }}
+  {% endif %}
+  {% if pool_config.volume_retention is defined %}
+  VolumeRetention = {{ pool_config.volume_retention }}
+  {% endif %}
+  {% if pool_config.auto_prune is defined %}
+  AutoPrune = {{ 'yes' if pool_config.auto_prune | string | lower == 'yes' else 'no' }}
+  {% endif %}
+  {% if pool_config.recycle is defined %}
+  Recycle = {{ 'yes' if pool_config.recycle | string | lower == 'yes' else 'no' }}
+  {% endif %}
 }
 
-Pool {
-  Name = "{{ pools.file.name }}"
-  PoolType = "Backup"
-  LabelFormat = "{{ pools.file.label_format }}"
-  MaximumVolumes = {{ pools.file.max_volumes }}
-  MaximumVolumeBytes = {{ pools.file.max_volume_bytes }}
-  VolumeRetention = {{ pools.file.volume_retention }}
-  AutoPrune = {{ 'yes' if pools.file.auto_prune | string | lower == 'yes' else 'no' }}
-  Recycle = {{ 'yes' if pools.file.recycle | string | lower == 'yes' else 'no' }}
+{% endfor %}
 
-}
-
-Pool {
-  Name = "{{ pools.scratch.name }}"
-  PoolType = "Backup"
-
-}
-
+# Messages
+{% for message_name, message_config in messages.items() %}
 Messages {
-  Name = "{{ messages.daemon.name }}"
-  MailCommand = "{{ messages.daemon.mailcommand }}"
-  Mail = {{ messages.daemon.mail }}
-  Append = {{ messages.daemon.append }}
-  Console = {{ messages.daemon.console }}
+  Name = "{{ message_config.name }}"
+  MailCommand = "{{ message_config.mailcommand }}"
+  {% if message_config.operatorcommand is defined %}
+  OperatorCommand = "{{ message_config.operatorcommand }}"
+  {% endif %}
+  Mail = {{ message_config.mail }}
+  Append = {{ message_config.append }}
+  Console = {{ message_config.console }}
+  {% if message_config.operator is defined %}
+  Operator = {{ message_config.operator }}
+  {% endif %}
+  {% if message_config.catalog is defined %}
+  Catalog = {{ message_config.catalog }}
+  {% endif %}
 }
 
-Messages {
-  Name = "{{ messages.standard.name }}"
-  MailCommand = {{ messages.standard.mailcommand }}
-  OperatorCommand = "{{ messages.standard.operatorcommand }}"
-  Mail = {{ messages.standard.mail }}
-  Append = {{ messages.standard.append }}
-  Console = {{ messages.standard.console }}
-  Operator = {{ messages.standard.operator }}
-  Catalog = {{ messages.standard.catalog }}
-}
+{% endfor %}
 
+# Console
 Console {
   Name = "{{ console.name }}"
   Password = "{{ console.password }}"
@@ -178,17 +212,21 @@ Console {
   CommandACL = "{{ console.command_acl_2 }}"
 }
 
+# JobDefs - Multiple definitions for different client types
+{% for jobdef_name, jobdef_config in jobdefs.items() %}
 JobDefs {
-  Name = "{{ jobdefs.name }}"
+  Name = "{{ jobdef_config.name }}"
   Type = "Backup"
-  Level = "{{ jobdefs.level }}"
-  Messages = "{{ jobdefs.messages }}"
-  Storage = "{{ jobdefs.storage }}"
-  Pool = "{{ jobdefs.pool }}"
-  Client = "{{ jobdefs.client }}"
-  Fileset = "{{ jobdefs.fileset }}"
-  Schedule = "{{ jobdefs.schedule }}"
-  WriteBootstrap = "{{ jobdefs.write_bootstrap }}"
-  SpoolAttributes = {{ 'yes' if jobdefs.spool_attributes | string | lower == 'yes' else 'no' }}
-  Priority = {{ jobdefs.priority }}
+  Level = "{{ jobdef_config.level }}"
+  Messages = "{{ jobdef_config.messages }}"
+  Storage = "{{ jobdef_config.storage }}"
+  Pool = "{{ jobdef_config.pool }}"
+  Client = "{{ jobdef_config.client }}"
+  Fileset = "{{ jobdef_config.fileset }}"
+  Schedule = "{{ jobdef_config.schedule }}"
+  WriteBootstrap = "{{ jobdef_config.write_bootstrap }}"
+  SpoolAttributes = {{ 'yes' if jobdef_config.spool_attributes | string | lower == 'yes' else 'no' }}
+  Priority = {{ jobdef_config.priority }}
 }
+
+{% endfor %}
