@@ -47,8 +47,8 @@
        path: /etc/bacula
        state: directory
        owner: root
-       group: www-data     # or 'bacula' if you prefer, just keep consistent
-       mode: '2775'        # setgid bit so new files inherit group ownership
+       group: www-data     
+       mode: '2775'        
 
     - name: Ensure bacula-dir.conf is writable by www-data group
       file:
